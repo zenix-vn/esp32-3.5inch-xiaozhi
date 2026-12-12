@@ -13,6 +13,8 @@ static const uint32_t CONNECT_TIMEOUT_MS = 20000;
 static const uint32_t ATTEMPT_TIMEOUT_MS = 15000;
 static const int PIN_BOOT = 0;
 
+bool gWifiForceSleep = false;
+static bool suspended = false;  // wifiSuspend(): off while the Map app runs Bluetooth
 static Preferences prefs;
 static WebServer server(80);
 static DNSServer dns;
@@ -124,12 +126,14 @@ void wifiBegin() {
   prefs.remove("pass2");
   ssid = prefs.getString("ssid", "");
   pass = prefs.getString("pass", "");
-  if (ssid.length() == 0) {
+  if (suspended) {
+    snprintf(statusBuf, sizeof(statusBuf), "%s", isVi() ? "Wi-Fi tạm tắt (đang bật bản đồ)" : "Wi-Fi paused (map is on)");
+  } else if (ssid.length() == 0) {
     startPortal();
   } else {
     WiFi.mode(WIFI_STA);
     WiFi.persistent(false);
-    WiFi.setSleep(false);  // always powered: modem sleep made the access point drop the DHCP lease (IP 0.0.0.0) after a while
+    WiFi.setSleep(gWifiForceSleep);  // always powered (unless Bluetooth is on: map.h): modem sleep made the access point drop the DHCP lease (IP 0.0.0.0) after a while
     WiFi.setAutoReconnect(true);
     WiFi.begin(ssid.c_str(), pass.c_str());
     connectStart = millis();
@@ -148,6 +152,33 @@ void wifiConnect(const char *s, const char *p) {
 
 int wifiConnectResult() { return attemptResult; }
 
+bool wifiSuspended() { return suspended; }
+
+void wifiSuspend(bool on) {
+  if (on == suspended) return;
+  suspended = on;
+  if (on) {
+    if (portalOn) stopPortal();
+    attempting = false;
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    snprintf(statusBuf, sizeof(statusBuf), "%s", isVi() ? "Wi-Fi tạm tắt (đang bật bản đồ)" : "Wi-Fi paused (map is on)");
+    Serial.println("WIFI paused for the map");
+    return;
+  }
+  Serial.println("WIFI back on");
+  if (ssid.length() == 0) {
+    startPortal();
+    return;
+  }
+  WiFi.mode(WIFI_STA);
+  WiFi.persistent(false);
+  WiFi.setSleep(gWifiForceSleep);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(ssid.c_str(), pass.c_str());
+  connectStart = millis();
+}
+
 void wifiLoop() {
   if (portalOn) {
     dns.processNextRequest();
@@ -163,6 +194,7 @@ void wifiLoop() {
   } else {
     bootHeldAt = 0;
   }
+  if (suspended) return;
 
   if (attempting) {
     uint32_t el = millis() - attemptStart;

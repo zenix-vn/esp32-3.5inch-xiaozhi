@@ -6,6 +6,8 @@
 static lv_obj_t *stScr = nullptr;  // the hub, while it exists
 static void pageSettingsLed();      // led.h
 static const char *ledModeName(int m);
+static void pageSettingsUpdate();  // ota.h
+static const char *otaStatusText(char *b, size_t n);
 
 // Opens a page as a child of Settings: its back button comes back to the hub.
 static void stOpen(void (*open)()) {
@@ -577,6 +579,12 @@ static void pageSettings() {
   // system
   stHeader(c, DL("HỆ THỐNG", "SYSTEM"));
   g = stGroup(c);
+  {
+    char ob[64];
+    const char *os = otaStatusText(ob, sizeof(ob));
+    stRow(g, LV_SYMBOL_DOWNLOAD, 0x2FB67C, DL("Cập nhật phần mềm", "Software update"), os[0] ? os : FW_VERSION, C_MUTED,
+          [](lv_event_t *) { stOpen(pageSettingsUpdate); });
+  }
   stRow(g, LV_SYMBOL_EDIT, 0x4C8BF5, DL("Hiệu chuẩn cảm ứng", "Recalibrate touch"), "", C_MUTED, askRecalibrate);
   stRow(g, LV_SYMBOL_REFRESH, 0xF2A33A, DL("Khởi động lại", "Restart"), "", C_MUTED, askRestart);
   stRow(g, LV_SYMBOL_POWER, 0x6C7A99, DL("Tắt máy", "Shut down"), DL("Chạm màn hình để bật", "Touch to turn on"), C_MUTED, askPowerOff);

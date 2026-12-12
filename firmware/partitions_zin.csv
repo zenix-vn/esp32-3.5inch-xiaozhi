@@ -1,0 +1,9 @@
+# Name,   Type, SubType, Offset,   Size
+# app0: the Zin100 firmware. updater: a small app (../updater) that installs /update/zin100.bin from the microSD card
+# into app0 (the main firmware downloads it there from ai.hocde.vn, ota.h). "spiffs" only holds the 480x320 RGB565
+# wallpaper (wallpaper.h, 300 KB). No coredump partition: flash is full.
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x340000,
+updater,  app,  ota_1,    0x350000, 0x60000,
+spiffs,   data, spiffs,   0x3B0000, 0x50000,

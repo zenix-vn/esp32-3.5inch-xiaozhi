@@ -55,6 +55,7 @@ static const Pair TABLE[] = {
     {"Radio", "Radio"},
     {"Countdown", "Đếm ngược"},
     {"Kids letters", "Voi học chữ"},
+    {"Map", "Bản đồ"},
     {"Reincarnate?", "Luân hồi?"},
     {"Your divine dragon leaves a new egg. You keep your coins and the next dragon grows faster.",
      "Rồng thần để lại một quả trứng mới. Bạn giữ nguyên xu và rồng kế tiếp sẽ lớn nhanh hơn."},

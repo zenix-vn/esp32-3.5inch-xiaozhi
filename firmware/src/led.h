@@ -2,7 +2,7 @@
 // Front RGB LED of the ESP32-2432S035 (common anode: R = IO4, G = IO16, B = IO17, LOW = on), driven by LEDC so it
 // can fade. ledTick() (from loop) picks what to show, highest priority first:
 //   test pattern (Settings) > alarm / timer ringing > one-shot flash > Wi-Fi setup portal > listening (mic)
-//   > radio > sleep sounds > charging > low battery > dragon needs care > screen off / ambient (standby breath)
+//   > sleep sounds > charging > low battery > dragon needs care > screen off / ambient (standby breath)
 // One-shot flashes come from events elsewhere: a touch, a toast (in the toast's colour), interface sounds (ok,
 // error, coin, evolve...), the charger, Wi-Fi connecting or dropping.
 // Modes (Settings > LED light): off, alerts only (alarm, charger, battery, setup portal, errors) or everything.
@@ -219,12 +219,6 @@ static void ledTick() {
     ledShow(0x00E0FF, ledBreath(now, 1200, 40), night);
     return;
   }
-  if (full && radioCh >= 0 && radioState != RS_OFF) {
-    if (radioState == RS_PLAY) ledShow(RADIO_CH[radioCh].col, ledBreath(now, 4000, 30) / 2, night);
-    else if (radioState == RS_ERROR) ledShow(0xFF2000, ledBlinks(now, 1500, 2, 100), night);
-    else ledShow(0x2060FF, ledBreath(now, 600), night);  // connecting / buffering
-    return;
-  }
   uint32_t slc = full ? ledSleepCol() : 0;
   if (slc) {  // sleep sound: very slow, dim breath in the sound's colour
     ledShow(slc, ledBreath(now, 7000) / 4, night);
@@ -318,7 +312,6 @@ static void pageSettingsLed() {
                           "Tím nháy đôi: đang chờ cài Wi-Fi bằng điện thoại\n"
                           "Xanh dương nháy 2 lần: có Wi-Fi  -  Đỏ nháy 3 lần: mất Wi-Fi\n"
                           "Xanh lơ thở nhanh: mic đang nghe\n"
-                          "Radio: thở theo màu kênh (xanh dương nhấp nháy khi đang kết nối)\n"
                           "Âm thanh ru ngủ: thở rất chậm theo màu âm thanh\n"
                           "Vàng nháy đôi: rồng cần chăm sóc\n"
                           "Xanh mờ thở chậm: màn hình đang tắt\n"
@@ -330,7 +323,6 @@ static void pageSettingsLed() {
                           "Purple double blink: waiting for Wi-Fi setup from a phone\n"
                           "Blue x2: Wi-Fi connected  -  Red x3: Wi-Fi lost\n"
                           "Quick cyan breathing: the mic is listening\n"
-                          "Radio: breathes in the channel colour (blue pulse while connecting)\n"
                           "Sleep sounds: very slow breath in the sound's colour\n"
                           "Yellow double blink: the dragon needs care\n"
                           "Faint slow blue: the screen is off\n"

@@ -11,9 +11,11 @@ extern TFT_eSPI tft;
 static void tftIdle();  // main.cpp: wait for the display's DMA and release the shared SPI bus
 static const int XPT_IRQ = 36;  // touch shares the display SPI bus; CS is TOUCH_CS (33)
 
+// Defaults measured on the ESP32-2432S035 panel (raw Y runs along the screen's width, raw X is inverted), so the
+// screen stays usable if the stored calibration is missing or rejected.
 struct TouchCal {
-  int x0 = 200, x1 = 3700, y0 = 240, y1 = 3800;  // raw values at screen edges
-  bool swap = false;                              // raw X is the vertical axis
+  int x0 = 3896, x1 = 253, y0 = 355, y1 = 3750;  // raw values at screen edges
+  bool swap = true;                              // raw X is the vertical axis
 };
 static TouchCal cal;
 
@@ -115,19 +117,43 @@ static void touchRead(lv_indev_drv_t *, lv_indev_data_t *data) {
   data->point.y = py;
 }
 
+// A full-screen axis spans ~3000 raw units on this panel; much less means a bad calibration.
+static const int CAL_MIN_SPAN = 1500;
+
 static bool touchLoadCal() {
   Preferences p;
   p.begin("touch", true);
   bool ok = p.getBool("ok", false);
+  TouchCal c;
   if (ok) {
-    cal.x0 = p.getInt("x0");
-    cal.x1 = p.getInt("x1");
-    cal.y0 = p.getInt("y0");
-    cal.y1 = p.getInt("y1");
-    cal.swap = p.getBool("sw");
+    c.x0 = p.getInt("x0");
+    c.x1 = p.getInt("x1");
+    c.y0 = p.getInt("y0");
+    c.y1 = p.getInt("y1");
+    c.swap = p.getBool("sw");
   }
   p.end();
+  if (ok && (abs(c.x1 - c.x0) < CAL_MIN_SPAN || abs(c.y1 - c.y0) < CAL_MIN_SPAN)) {
+    Serial.printf("CAL stored values rejected x:%d..%d y:%d..%d, calibrating again\n", c.x0, c.x1, c.y0, c.y1);
+    ok = false;
+  }
+  if (ok) cal = c;
   return ok;
+}
+
+// The four taps (TL, TR, BR, BL) must form a rectangle: the horizontal axis changes along the top and bottom
+// edges, the vertical one along the left and right edges, both by enough, and in the same direction on both edges.
+static bool calPointsValid(const int *h, const int *v) {
+  int top = h[1] - h[0], bot = h[2] - h[3];  // horizontal travel along the top / bottom edge
+  int lft = v[3] - v[0], rgt = v[2] - v[1];  // vertical travel along the left / right edge
+  if (abs(top) < CAL_MIN_SPAN || abs(bot) < CAL_MIN_SPAN || abs(lft) < CAL_MIN_SPAN || abs(rgt) < CAL_MIN_SPAN)
+    return false;
+  if ((top > 0) != (bot > 0) || (lft > 0) != (rgt > 0)) return false;
+  // the other axis must barely move along each edge (a quarter of the span allows for a sloppy tap)
+  int sh = abs(top), sv = abs(lft);
+  if (abs(v[1] - v[0]) > sv / 4 || abs(v[2] - v[3]) > sv / 4) return false;
+  if (abs(h[3] - h[0]) > sh / 4 || abs(h[2] - h[1]) > sh / 4) return false;
+  return true;
 }
 
 static void waitRelease() {
@@ -163,6 +189,7 @@ static void touchCalibrate() {
   const int tx[4] = {30, 450, 450, 30}, ty[4] = {30, 30, 290, 290};
   int rx[4], ry[4];
   waitRelease();
+  for (int attempt = 1;; attempt++) {
   for (int i = 0; i < 4; i++) {
     lv_obj_set_pos(dot, tx[i] - 14, ty[i] - 14);
     for (;;) {
@@ -198,8 +225,15 @@ static void touchCalibrate() {
     Serial.printf("CAL %d raw x=%d y=%d\n", i, rx[i], ry[i]);
     waitRelease();
   }
-
   // TL->TR moves along screen X: whichever raw axis changes most is the horizontal one
+  bool sw = abs(rx[1] - rx[0]) < abs(ry[1] - ry[0]);
+  if (calPointsValid(sw ? ry : rx, sw ? rx : ry)) break;
+  Serial.printf("CAL attempt %d rejected: taps do not form a rectangle\n", attempt);
+  lv_label_set_text(title, DL("Chạm chưa chính xác\nHãy chạm lại giữa từng vòng tròn",
+                              "Taps were off\nTap the centre of each circle again"));
+  lv_obj_set_style_text_color(title, lv_color_hex(0xFFB347), 0);
+  }
+
   cal.swap = abs(rx[1] - rx[0]) < abs(ry[1] - ry[0]);
   const int *h = cal.swap ? ry : rx, *v = cal.swap ? rx : ry;
   float hl = (h[0] + h[3]) / 2.0f, hr = (h[1] + h[2]) / 2.0f;

@@ -22,6 +22,7 @@ extern const lv_img_dsc_t ic_caro;
 extern const lv_img_dsc_t ic_radio;
 extern const lv_img_dsc_t ic_countdown;
 extern const lv_img_dsc_t ic_abc;
+extern const lv_img_dsc_t ic_map;
 #ifdef __cplusplus
 }
 #endif

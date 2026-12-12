@@ -1,6 +1,13 @@
 #pragma once
 #include <esp_wifi_types.h>
 
+// Bluetooth is on (map.h): Wi-Fi must stay in modem sleep, the radio coexistence needs the gaps.
+extern bool gWifiForceSleep;
+
+// Map app on (map.h): Wi-Fi is switched off to leave RAM for Bluetooth; false brings it back.
+void wifiSuspend(bool on);
+bool wifiSuspended();
+
 void wifiBegin();
 void wifiLoop();
 const char *wifiStatus();

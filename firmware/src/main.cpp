@@ -19,7 +19,8 @@
 #include "weather.h"
 #include "icons_img.h"
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.1"
+#define FW_BUILD 3  // ota.h: compared with the "build" ai.hocde.vn offers; raise it with every published release
 static const int PIN_BL = 27;
 
 TFT_eSPI tft;
@@ -94,7 +95,6 @@ static void dispFlush(lv_disp_drv_t *drv, const lv_area_t *a, lv_color_t *c) {
   }
   tft.setAddrWindow(a->x1, a->y1, w, h);
   tft.pushPixelsDMA((uint16_t *)&c->full, n);
-  if (!buf2) tft.dmaWait();  // one buffer (radio playing): LVGL must not draw into it while it is being sent
 #else
   tft.startWrite();
   tft.setAddrWindow(a->x1, a->y1, w, h);
@@ -183,13 +183,13 @@ static bool screenOff = false;  // backlight off until the next touch (see scree
 #include "dragon.h"
 #include "battery.h"
 #include "statusbar.h"
+#include "map.h"
 #include "home.h"
 #include "weather_page.h"
 #include "clock_app.h"
 #include "calendar_app.h"
 #include "sleep_app.h"
 #include "games.h"
-#include "radio.h"
 #include "photos.h"
 #include "qr_page.h"
 #include "ambient.h"
@@ -220,27 +220,30 @@ static void buildQr(lv_obj_t *tile) {
   lv_qrcode_update(qr, qrData.c_str(), qrData.length());
   lv_obj_center(qr);
 
-  lv_obj_t *t = makeLabel(tile, cfg.qrTitle.length() ? cfg.qrTitle.c_str() : "Scan to pay", F_HEADING, C_TEXT);
-  lv_obj_set_width(t, 184);
-  lv_obj_align(t, LV_ALIGN_TOP_LEFT, 290, 36);
-  lv_obj_t *bank = makeLabel(tile, cfg.qrBank.c_str(), F_BODY, C_ACCENT);
-  lv_obj_align(bank, LV_ALIGN_TOP_LEFT, 290, 76);
-
-  lv_obj_t *k1 = makeLabel(tile, "Account name", F_CAPTION, C_MUTED);
-  lv_obj_align(k1, LV_ALIGN_TOP_LEFT, 290, 118);
-  lv_obj_t *v1 = makeLabel(tile, cfg.qrName.c_str(), F_BODY, C_TEXT);
-  lv_obj_set_width(v1, 184);
-  lv_obj_align(v1, LV_ALIGN_TOP_LEFT, 290, 136);
-
-  lv_obj_t *k2 = makeLabel(tile, "Account number", F_CAPTION, C_MUTED);
-  lv_obj_align(k2, LV_ALIGN_TOP_LEFT, 290, 172);
-  lv_obj_t *v2 = makeLabel(tile, cfg.qrAcct.c_str(), F_TITLE, C_TEXT);
+  // the text column: a flex column, so a title that wraps onto two lines pushes the rest down instead of covering it
+  lv_obj_t *col = lv_obj_create(tile);
+  lv_obj_remove_style_all(col);
+  lv_obj_set_size(col, 184, 262);
+  lv_obj_set_pos(col, 290, SB_H + 8);
+  lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_row(col, 2, 0);
+  lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(col, LV_OBJ_FLAG_CLICKABLE);
+  auto add = [&](const char *txt, const lv_font_t *f, lv_color_t c, int gapAbove) {
+    lv_obj_t *l = makeLabel(col, txt, f, c);
+    lv_obj_set_width(l, 184);
+    lv_obj_set_style_pad_top(l, gapAbove, 0);
+    return l;
+  };
+  add(cfg.qrTitle.length() ? cfg.qrTitle.c_str() : "Scan to pay", F_TITLE, C_TEXT, 0);
+  add(cfg.qrBank.c_str(), F_BODY, C_ACCENT, 2);
+  add("Account name", F_CAPTION, C_MUTED, 12);
+  add(cfg.qrName.c_str(), F_BODY, C_TEXT, 0);
+  add("Account number", F_CAPTION, C_MUTED, 10);
+  lv_obj_t *v2 = add(cfg.qrAcct.c_str(), F_TITLE, C_TEXT, 0);
   lv_obj_set_style_text_letter_space(v2, 1, 0);
-  lv_obj_align(v2, LV_ALIGN_TOP_LEFT, 290, 190);
-
-  lv_obj_t *h = makeLabel(tile, "Open your banking app and scan the code", F_CAPTION, C_MUTED);
-  lv_obj_set_width(h, 184);
-  lv_obj_align(h, LV_ALIGN_TOP_LEFT, 290, 238);
+  add("Open your banking app and scan the code", F_CAPTION, C_MUTED, 12);
 }
 
 // The selected payment account changed (web page or Settings): rebuild the QR tile in place.
@@ -252,9 +255,9 @@ static void qrRebuild() {
 
 #include "wallpaper.h"
 #include "settings_page.h"
+#include "ota.h"
 #include "led.h"
 #include "countdown.h"
-#include "kids.h"
 #include "webconfig.h"
 
 // ---------- launcher ----------
@@ -270,11 +273,12 @@ static const App apps[] = {
     {&ic_settings, "Settings", pageSettings},  {&ic_about, "About", pageAbout},        {&ic_clock, "Clock", pageClock},
     {&ic_qr, "Payment", pageQr},
     {&ic_calendar, "Calendar", pageCalendar},
-    {&ic_sleep, "Sleep sounds", pageSleep},
+    {nullptr, "", nullptr},  /* 11: was Sleep sounds (removed) */
     {&ic_games, "Games", pageGames},
-    {&ic_radio, "Radio", pageRadio},
+    {nullptr, "", nullptr},  /* 13: was Radio (removed) */
     {&ic_countdown, "Countdown", pageCountdown},
-    {&ic_abc, "Kids letters", pageKids},
+    {nullptr, "", nullptr},  /* 15: was Kids letters (removed) */
+    {&ic_map, "Map", pageMap},
 };
 static_assert(sizeof(apps) / sizeof(apps[0]) == APP_COUNT, "APP_COUNT must match apps[]");
 static const char *appName(int i) { return apps[i].name; }
@@ -470,8 +474,7 @@ void setup() {
 
   sdSPI.begin(18, 19, 23, 5);
   // 10 MHz: long writes (web uploads) stay reliable on this board. 3 open files at most: FATFS keeps a 4 KB cache
-  // per file slot for good, and the default 5 slots cost 8 KB more than the 3 used at once (two sounds + a save),
-  // heap the radio's TLS session needs.
+  // per file slot for good, and the default 5 slots cost 8 KB more than the 3 used at once (two sounds + a save).
   sdOk = SD.begin(5, sdSPI, 10000000, "/sd", 3);
 
   pinMode(0, INPUT_PULLUP);  // hold BOOT while powering up to redo touch calibration
@@ -482,8 +485,10 @@ void setup() {
   if (cfg.wallOn && !wallpaperOn()) cfg.wallOn = false;
   statusbarBegin();
   dragonBegin();
+  mapBegin();  // before Wi-Fi: with Bluetooth on, Wi-Fi starts in modem sleep
   wifiBegin();
   weatherBegin();
+  otaBegin();
 }
 
 static bool homeIsActive() { return lv_scr_act() == mainScr && lv_tileview_get_tile_act(tv) == homeTile; }
@@ -525,58 +530,15 @@ static void idleReturnTick() {
   }
 }
 
-// LVGL's allocator (include/lv_mem_hook.h). LVGL runs in loop(), so this may block it while the radio task winds down.
-static volatile bool radioYielded = false;  // loop() tells the user afterwards (no LVGL calls in here)
-static bool radioYieldHeap() {
-  if (!radioTaskH || xTaskGetCurrentTaskHandle() == radioTaskH) return false;
-  Serial.printf("RADIO stopped: the screen needs heap (free %u)\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
-  radioStop();
-  for (int i = 0; i < 300 && radioTaskH; i++) delay(10);
-  delay(20);  // the idle task frees the radio task's stack
-  radioYielded = true;
-  return true;
-}
-extern "C" void *lvMemAlloc(size_t size) {
-  void *p = malloc(size);
-  if (!p && size && radioYieldHeap()) p = malloc(size);
-  return p;
-}
-extern "C" void *lvMemRealloc(void *old, size_t size) {
-  void *p = realloc(old, size);
-  if (!p && size && radioYieldHeap()) p = realloc(old, size);
-  return p;
-}
-
-// While the radio plays, LVGL renders into one draw buffer and the second one's 7.7 KB go to the radio (radio.h
-// waits for this before it connects). Runs between frames, from loop().
-static void drawBufSingle(bool single) {
-  if (single == (buf2 == nullptr)) return;
-  if (single) {
-    tftIdle();  // no DMA strip may still be reading buf2
-    lv_disp_draw_buf_init(&drawBuf, buf1, nullptr, 480 * 8);
-    heap_caps_free(buf2);
-    buf2 = nullptr;
-  } else {
-    lv_color_t *b = (lv_color_t *)heap_caps_malloc(480 * 8 * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
-    if (!b) return;  // the radio has not let go of its heap yet: next pass
-    tftIdle();
-    buf2 = b;
-    lv_disp_draw_buf_init(&drawBuf, buf1, buf2, 480 * 8);
-  }
-}
+// LVGL's allocator (include/lv_mem_hook.h): plain malloc/realloc.
+extern "C" void *lvMemAlloc(size_t size) { return malloc(size); }
+extern "C" void *lvMemRealloc(void *old, size_t size) { return realloc(old, size); }
 
 void loop() {
-  if (gNetHeavy) {  // radio.h: a TLS handshake needs nearly all the free heap for a moment; the screen waits
-    delay(5);
-    return;
-  }
-  drawBufSingle(radioTaskH != nullptr);
-  if (radioYielded) {
-    radioYielded = false;
-    uiToast(DL("Radio đã dừng: thiết bị cần bộ nhớ cho màn hình này", "Radio stopped: this screen needs the memory"), C_WARN);
-  }
   wifiLoop();
   webTick();
+  mapLoop();
+  otaLoop();
   uint32_t idle = lv_timer_handler();  // ms until LVGL's next timer is due
   photosLoop();
   wpPreviewLoop();
@@ -599,9 +561,9 @@ void loop() {
   static uint32_t memAt = 0;
   if (millis() - memAt > 30000) {  // heap health on the serial log: TLS needs ~40 KB in one block
     memAt = millis();
-    Serial.printf("MEM free=%u min=%u largest=%u wifi=%d %s bat=%dmV %d%% usb=%d present=%d\n", (unsigned)ESP.getFreeHeap(),
+    Serial.printf("MEM free=%u min=%u largest=%u wifi=%d %s bat=%dmV %d%% usb=%d present=%d map=%d/%d\n", (unsigned)ESP.getFreeHeap(),
                   (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (int)WiFi.status(), wifiStatus(), batMv, batPct, batUsb,
-                  batPresent);
+                  batPresent, (int)mapOn, (int)mapNav.conn);
   }
   // sleep until LVGL needs to run again: at most 10 ms in use (beeps and the LED step on that), 40 ms while idle
   // (screen off / ambient: only a touch to wake up matters)

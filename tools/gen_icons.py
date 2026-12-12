@@ -168,13 +168,15 @@ def glyph_radio(g, c):
 
 
 def glyph_countdown(g, c):
-    g.rect(24, 12, 76, 21, 4)  # hourglass: top and bottom bars, two glass bulbs, sand
-    g.rect(24, 79, 76, 88, 4)
-    g.poly([(30, 21), (70, 21), (54, 50), (46, 50)])
-    g.poly([(46, 50), (54, 50), (70, 79), (30, 79)])
-    g.poly([(38, 26), (62, 26), (51, 44), (49, 44)], hexc(0xFFD54A))
-    g.poly([(50, 56), (50, 56), (64, 75), (36, 75)], hexc(0xFFD54A))
-    g.rect(48.5, 44, 51.5, 70, 1.5, hexc(0xFFD54A))
+    # a countdown ring: faint track, the remaining part in white ending in a gold knob, the days left in the middle
+    cx, cy, r = 50, 55, 31
+    g.rect(43, 6, 57, 13, 3)  # timer button on top
+    g.rect(47, 11, 53, 22, 1.5)
+    g.arc(cx, cy, r, 0, 360, 9, (255, 255, 255, 80))
+    g.arc(cx, cy, r, -90, 180, 9)
+    g.ell(cx - r + 4.5, cy, 7.5, 7.5, hexc(0xFFD54A))
+    font = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'fonts', 'Nunito-ExtraBold-latin.ttf'), int(46 * K))
+    g.d.text((cx * K, (cy + 1) * K), '3', font=font, fill=WHITE, anchor='mm')
 
 
 def glyph_abc(g, c):
@@ -215,6 +217,15 @@ def glyph_caro(g, c):
     g.arc(74, 74, 8, 0, 360, 5, hexc(0xFFE27A))
 
 
+def glyph_map(g, c):
+    g.poly([(14, 26), (36, 16), (64, 26), (86, 16), (86, 74), (64, 84), (36, 74), (14, 84)], (255, 255, 255, 150))  # folded map
+    g.poly([(36, 16), (64, 26), (64, 84), (36, 74)], (255, 255, 255, 215))
+    g.line([(24, 70), (44, 54), (56, 60), (74, 40)], 5, hexc(c))  # route
+    g.ell(70, 30, 15, 15, hexc(0xFF5C7A))  # pin
+    g.poly([(58, 38), (82, 38), (70, 58)], hexc(0xFF5C7A))
+    g.ell(70, 30, 6, 6)
+
+
 def dragon_icon(c1, c2):
     out = tile(c1, c2)
     import gen_pixelart  # the baby pixel dragon, scaled up with whole pixels
@@ -245,8 +256,9 @@ ICONS = [
     ('ic_2048', 0xFFB86B, 0xE0603A, glyph_2048),
     ('ic_caro', 0x6BE0C8, 0x2A78B8, glyph_caro),
     ('ic_radio', 0xFF9E6B, 0xD63A4A, glyph_radio),
-    ('ic_countdown', 0x5BE3C0, 0x1C8C9C, glyph_countdown),
+    ('ic_countdown', 0x4FE3C1, 0x0E7C86, glyph_countdown),
     ('ic_abc', 0xFF9BC8, 0xE0508A, glyph_abc),
+    ('ic_map', 0x4FD8FF, 0x2B6BE0, glyph_map),
 ]
 
 

@@ -1,5 +1,5 @@
 """One-off patch: move app pages out of main.cpp into pages.h, add screen-off timer."""
-p = 'D:/Code/ESP32-Display/firmware/src/main.cpp'
+p = 'E:/Projects/epub-translator/ESP32-Display/firmware/src/main.cpp'
 s = open(p, encoding='utf-8').read()
 
 a = s.index("// ---------- confirm dialog ----------")

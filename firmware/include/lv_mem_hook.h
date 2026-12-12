@@ -1,7 +1,5 @@
 #pragma once
-// LVGL's heap functions (lv_conf.h). They are malloc/realloc, except that when the heap is exhausted while the radio
-// plays, the radio is stopped to give its ~45 KB back and the allocation is tried again (main.cpp), instead of an
-// LVGL assert restarting the board.
+// LVGL's heap functions (lv_conf.h): plain malloc/realloc (main.cpp).
 #include <stdlib.h>
 
 #ifdef __cplusplus

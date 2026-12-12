@@ -1,5 +1,5 @@
 """One-off patch: weather card on home, VietQR tile, 3-page dots."""
-p = 'D:/Code/ESP32-Display/firmware/src/main.cpp'
+p = 'E:/Projects/epub-translator/ESP32-Display/firmware/src/main.cpp'
 s = open(p, encoding='utf-8').read()
 
 

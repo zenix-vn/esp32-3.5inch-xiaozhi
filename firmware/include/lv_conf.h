@@ -5,7 +5,7 @@
 #define LV_COLOR_DEPTH 16
 #define LV_COLOR_16_SWAP 0
 #define LV_MEM_CUSTOM 1
-#define LV_MEM_CUSTOM_INCLUDE "lv_mem_hook.h"  /* malloc/realloc that can stop the radio for heap (main.cpp) */
+#define LV_MEM_CUSTOM_INCLUDE "lv_mem_hook.h"  /* malloc/realloc (main.cpp) */
 #define LV_MEM_CUSTOM_ALLOC lvMemAlloc
 #define LV_MEM_CUSTOM_FREE free
 #define LV_MEM_CUSTOM_REALLOC lvMemRealloc
@@ -32,10 +32,9 @@ void lv_assert_fail(void);
 #endif
 #define LV_ASSERT_HANDLER lv_assert_fail();
 #define LV_DRAW_COMPLEX 1
-/* Hot drawing code (blending, image and font rendering) runs from IRAM instead of through the flash cache.
-   Free IRAM cannot hold ordinary data on the ESP32, so this costs no heap. */
-#include "esp_attr.h"
-#define LV_ATTRIBUTE_FAST_MEM IRAM_ATTR
+/* Hot drawing code could run from IRAM (IRAM_ATTR, 11.5 KB) instead of through the flash cache, but the Bluetooth
+   controller of the Map app (map.h) needs that IRAM: LVGL runs from flash. */
+#define LV_ATTRIBUTE_FAST_MEM
 /* Shadow corner masks are expensive (a blur per strip, every frame of the control-center / toast slide).
    Cache one: corner = shadow width + radius, 44 px for the control center -> 48*48 = 2.3 KB. */
 #define LV_SHADOW_CACHE_SIZE 48

@@ -13,9 +13,9 @@ Bạn dịch phần **P0xx** (thay bằng phần được giao, ví dụ P002) c
 
 ## Việc cần làm
 
-1. Đọc file nguồn `E:\ESP32-LCD\word-machine\translation\source\P0xx.jsonl`. Mỗi dòng là một mục từ.
-2. Ghi bản dịch ra `E:\ESP32-LCD\word-machine\translation\done\P0xx.jsonl`.
-3. Chạy kiểm tra, từ thư mục `E:\ESP32-LCD\word-machine\translation`:
+1. Đọc file nguồn `E:\Projects\ESP32-LCD\word-machine\translation\source\P0xx.jsonl`. Mỗi dòng là một mục từ.
+2. Ghi bản dịch ra `E:\Projects\ESP32-LCD\word-machine\translation\done\P0xx.jsonl`.
+3. Chạy kiểm tra, từ thư mục `E:\Projects\ESP32-LCD\word-machine\translation`:
    ```
    python tools/validate.py P0xx
    ```

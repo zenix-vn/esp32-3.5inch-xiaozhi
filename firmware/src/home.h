@@ -591,14 +591,16 @@ static void buildHome(lv_obj_t *tile) {
   lv_timer_create(petTick, PET_TICK_MS, nullptr);
 
 
-  // right: this month (tap: Calendar)
+  // right: this month (tap: Calendar) - or, while the Map app is on, the next turn (tap: Map)
   lv_obj_t *calCard = homePanel(tile, 252, SB_H + 4, MC_W, MC_H);
-  lv_obj_add_event_cb(calCard, [](lv_event_t *) { pageCalendar(); }, LV_EVENT_SHORT_CLICKED, nullptr);
+  lv_obj_add_event_cb(
+      calCard, [](lv_event_t *) { mapOn ? pageMap() : pageCalendar(); }, LV_EVENT_SHORT_CLICKED, nullptr);
   hCal = lv_obj_create(calCard);
   lv_obj_remove_style_all(hCal);
   lv_obj_set_size(hCal, MC_W, MC_H);
   lv_obj_clear_flag(hCal, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(hCal, mcDraw, LV_EVENT_DRAW_MAIN, nullptr);
+  mapHomeBuild(calCard, hCal, MC_W, MC_H);  // map.h: the guidance, on top of the calendar
 
   // right: weather now, today's high / low and the next hours (tap: forecast)
   wCard = homePanel(tile, 252, SB_H + MC_H + 10, MC_W, 96);
